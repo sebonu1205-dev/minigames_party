@@ -1,12 +1,19 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>コントローラー</title>
+<title>広場パッド</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#5cbcf5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="広場パッド">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN',sans-serif;font-weight:800;color:#16335b;background:#cfeaff;touch-action:none;user-select:none;-webkit-user-select:none}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+input[type=text],input:not([type]),input[inputmode]{-webkit-user-select:text;user-select:text}
+html,body{height:100%;overflow:hidden;font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN',sans-serif;font-weight:800;color:#16335b;background:#cfeaff;touch-action:manipulation}
 .hide{display:none!important}
 button,input{font:inherit;color:#16335b}
 #join{height:100%;overflow:auto;padding:18px;touch-action:pan-y;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:auto}
@@ -37,6 +44,8 @@ button,input{font:inherit;color:#16335b}
 .ab{position:absolute;width:calc(110px*var(--s));height:calc(110px*var(--s));border-radius:50%;background:#fff;border:6px solid #16335b;font-size:calc(40px*var(--s));touch-action:none}
 .ab.on{background:#16335b;color:#fff}
 #bA{right:0;top:0}#bB{left:0;bottom:0}
+#big{position:absolute;left:0;right:0;top:56px;bottom:0;background:rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:120px;color:#16335b;touch-action:none}
+#big.on{background:rgba(22,51,91,.4)}
 #rot{position:fixed;inset:0;background:rgba(22,51,91,.92);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;text-align:center;z-index:5}
 @media (orientation:portrait){#pad:not(.hide)~#rot{display:flex}}
 #setp{position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:6;padding:16px 24px;display:flex;flex-direction:column;gap:10px;overflow:auto;touch-action:pan-y}
@@ -47,7 +56,9 @@ button,input{font:inherit;color:#16335b}
 <div id="join">
  <h1>みんなのミニゲーム広場</h1>
  <div id="cst">接続中…</div>
- <div id="roomrow" class="hide"><label>部屋コード<input id="room" inputmode="numeric" maxlength="4" style="width:100%;padding:10px;font-size:20px;border:3px solid #16335b;border-radius:14px"></label></div>
+ <div id="roomrow" class="hide"><label>大画面の部屋番号（4けた）<input id="room" inputmode="numeric" maxlength="4" placeholder="1234" style="width:100%;padding:10px;font-size:28px;letter-spacing:.2em;text-align:center;border:3px solid #16335b;border-radius:14px"></label></div>
+ <button id="inst" class="hide" style="padding:10px;font-size:16px;background:#fff;border:3px solid #16335b;border-radius:14px">📲 ホーム画面に追加（アプリ化）</button>
+ <div id="iosh" class="hide" style="font-size:13px;color:#3a5a8a;text-align:center">iPhoneは共有ボタン →「ホーム画面に追加」でアプリになります</div>
  <div><label>名前</label><input id="nm0" maxlength="8" placeholder="なまえ"></div>
  <div><label>キャラの色（先に選んだ人が優先）</label><div id="cols"></div></div>
  <div><label>ハンデ（なくてもOK）</label>
@@ -64,6 +75,7 @@ button,input{font:inherit;color:#16335b}
  <div id="bar"><button id="pz">❙❙</button><div id="nm"></div><button id="st">⚙</button></div>
  <div id="msg"></div>
  <div id="zone"><div id="base"><div id="knob"></div></div></div>
+ <div id="big" class="hide">A<small style="font-size:28px;margin-left:12px">ジャンプ</small></div>
  <div id="btns"><button class="ab" id="bB">B</button><button class="ab" id="bA">A</button></div>
 </div>
 <div id="rot">スマホを横向きにしてください</div>
@@ -97,7 +109,7 @@ $('ok').onclick=()=>{
  if(sel<0){$('err').textContent='色を選んでね';return}
  const name=$('nm0').value.trim()||'ゲスト';localStorage.setItem('mmp-name',name);
  const j={t:'join',uid,name,ci:sel,hc:+document.querySelector('input[name=hc]:checked').value};
- sessionStorage.setItem('mmp-j',JSON.stringify(j));conn.send(j);$('err').textContent='';
+ sessionStorage.setItem('mmp-j'+room,JSON.stringify(j));conn.send(j);$('err').textContent='';
 };
 /* ---- network ---- */
 function connect(){
@@ -108,7 +120,7 @@ function connect(){
  peer.on('open',()=>{
   conn=peer.connect('mmp-'+room,{reliable:true});
   conn.on('open',()=>{retry=0;$('cst').textContent='接続OK';
-   const sv=sessionStorage.getItem('mmp-j');if(sv)conn.send(JSON.parse(sv))});
+   const sv=sessionStorage.getItem('mmp-j'+room);if(sv)conn.send(JSON.parse(sv))});
   conn.on('data',onData);
   conn.on('close',lost);
  });
@@ -118,25 +130,26 @@ function lost(){$('msg').textContent='切断されました。再接続中…';$
 function onData(m){
  switch(m.t){
   case'taken':taken=m.taken;renderCols();break;
-  case'err':taken=m.taken||taken;$('err').textContent=m.msg||'参加できません';sessionStorage.removeItem('mmp-j');me=-1;showForm();renderCols();break;
+  case'err':taken=m.taken||taken;$('err').textContent=m.msg||'参加できません';sessionStorage.removeItem('mmp-j'+room);me=-1;showForm();renderCols();break;
   case'joined':me=m.ci;sel=m.ci;showPad();break;
-  case'ph':$('msg').textContent=m.ph==='lobby'?'ゲーム開始を待っています':!m.act?'観戦中：次のゲームから参加します':m.ph==='rules'?'ルール説明':'';break;
+  case'ph':big(!!m.big);$('msg').textContent=m.ph==='lobby'?'ゲーム開始を待っています':!m.act?'観戦中：次のゲームから参加します':m.ph==='rules'?'ルール説明':'';break;
   case'pz':mePause=m.me;$('msg').textContent=m.by+'がポーズ中';$('pz').textContent=m.me?'▶':'❙❙';break;
   case'rs':mePause=false;$('msg').textContent='';$('pz').textContent='❙❙';break;
   case'vib':if(S.vib&&navigator.vibrate)navigator.vibrate(60);break;
  }
 }
+function big(on){$('big').classList.toggle('hide',!on);$('zone').classList.toggle('hide',on);$('btns').classList.toggle('hide',on);if(!on){inp.a=0;$('big').classList.remove('on')}}
 function showForm(){$('join').classList.remove('hide');padEl.classList.add('hide');document.body.style.background='#cfeaff'}
 function showPad(){
  $('join').classList.add('hide');padEl.classList.remove('hide');
  document.body.style.background=COL[me][1];
- const j=JSON.parse(sessionStorage.getItem('mmp-j')||'{}');$('nm').textContent=j.name||'';
+ const j=JSON.parse(sessionStorage.getItem('mmp-j'+room)||'{}');$('nm').textContent=j.name||'';
  applySet();
  try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}
 }
 /* ---- input ---- */
-let inp={x:0,y:0,b:0},lastS='';
-function push(f){const s=JSON.stringify(inp);if(f||s!==lastS){lastS=s;if(conn&&conn.open)conn.send({t:'in',x:inp.x,y:inp.y,b:inp.b})}}
+let inp={x:0,y:0,a:0,b:0},lastS='';
+function push(f){const s=JSON.stringify(inp);if(f||s!==lastS){lastS=s;if(conn&&conn.open)conn.send({t:'in',x:inp.x,y:inp.y,a:inp.a,b:inp.b})}}
 setInterval(()=>push(false),33);setInterval(()=>push(true),500);
 const zone=$('zone'),base=$('base');let sid=null,cx=0,cy=0;
 function defBase(){const r=zone.getBoundingClientRect();base.style.left=r.width*.5+'px';base.style.top=r.height*.65+'px'}
@@ -150,9 +163,15 @@ zone.addEventListener('pointermove',e=>{if(e.pointerId===sid)stickMove(e)});
 const up=e=>{if(e.pointerId!==sid)return;sid=null;inp.x=inp.y=0;$('knob').style.transform='translate(-50%,-50%)';defBase()};
 zone.addEventListener('pointerup',up);zone.addEventListener('pointercancel',up);
 [['bA','a'],['bB','b']].forEach(([id,k])=>{const el=$(id);
- el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');if(k==='b'){inp.b=1;push(true)}});
- const off=e=>{el.classList.remove('on');if(k==='b'){inp.b=0;push(true)}};
+ el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');inp[k]=1;push(true)});
+ const off=e=>{el.classList.remove('on');inp[k]=0;push(true)};
  el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off)});
+const bg=$('big');
+bg.addEventListener('pointerdown',e=>{e.preventDefault();bg.setPointerCapture(e.pointerId);bg.classList.add('on');inp.a=1;push(true);if(S.vib&&navigator.vibrate)navigator.vibrate(15)});
+const boff=()=>{bg.classList.remove('on');inp.a=0;push(true)};bg.addEventListener('pointerup',boff);bg.addEventListener('pointercancel',boff);
+['gesturestart','gesturechange','gestureend','dblclick','selectstart'].forEach(ev=>document.addEventListener(ev,e=>{if(!(e.target&&e.target.tagName==='INPUT'))e.preventDefault()},{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(!$('join').contains(e.target)&&!$('setp').contains(e.target)))e.preventDefault()},{passive:false});
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!(e.target&&e.target.tagName==='INPUT'))e.preventDefault();lt=n},{passive:false});
 $('pz').onclick=()=>{if(conn&&conn.open)conn.send({t:'pause'})};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 /* ---- settings ---- */
@@ -168,5 +187,9 @@ $('sVib').onchange=e=>{S.vib=e.target.checked};
 $('sClose').onclick=()=>{$('setp').classList.add('hide');applySet()};
 addEventListener('resize',defBase);
 renderCols();if(room)connect();
-$('room').addEventListener('change',()=>{room=$('room').value.trim();connect()});
+$('room').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,4);e.target.value=v;if(v.length===4&&v!==room){room=v;taken=[];sel=-1;renderCols();connect()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('inst').classList.remove('hide')});
+$('inst').onclick=async()=>{if(dip){dip.prompt();await dip.userChoice;dip=null;$('inst').classList.add('hide')}};
+if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)$('iosh').classList.remove('hide');
 </script></body></html>

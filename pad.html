@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>コントローラー</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN',sans-serif;font-weight:800;color:#16335b;background:#cfeaff;touch-action:none;user-select:none;-webkit-user-select:none}
+.hide{display:none!important}
+button,input{font:inherit;color:#16335b}
+#join{height:100%;overflow:auto;padding:18px;touch-action:pan-y;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:auto}
+#join h1{font-size:24px;text-align:center}
+#cst{text-align:center;font-size:14px;color:#3a5a8a}
+#join label{font-size:14px;color:#3a5a8a}
+#nm0{width:100%;padding:12px;font-size:20px;border:3px solid #16335b;border-radius:14px}
+#cols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cb{height:54px;border-radius:14px;border:3px solid #16335b;font-size:13px;position:relative;color:#16335b}
+.cb.sel{outline:5px solid #16335b;outline-offset:1px}
+.cb.off{opacity:.25}
+.cb.off::after{content:'選択済み';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;background:rgba(255,255,255,.7);border-radius:11px}
+.hc{display:flex;flex-direction:column;gap:6px}
+.hc label{display:flex;gap:8px;align-items:center;font-size:16px;color:#16335b;background:#fff;border:3px solid #16335b;border-radius:12px;padding:8px 10px}
+#ok{padding:14px;font-size:22px;background:#ff6b5e;color:#fff;border:4px solid #16335b;border-radius:16px}
+#err{color:#d6302a;text-align:center;min-height:1.2em}
+#pad{position:fixed;inset:0;touch-action:none}
+#bar{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;padding-top:env(safe-area-inset-top)}
+#bar button{width:44px;height:40px;font-size:18px;background:#fff;border:3px solid #16335b;border-radius:12px}
+#nm{font-size:24px;color:#fff;-webkit-text-stroke:5px #16335b;paint-order:stroke fill;max-width:50%;overflow:hidden;white-space:nowrap}
+#msg{position:absolute;left:0;right:0;top:60px;text-align:center;font-size:18px;color:#fff;-webkit-text-stroke:4px #16335b;paint-order:stroke fill}
+#zone{position:absolute;top:56px;bottom:0;width:50%;left:0}
+.sw #zone{left:auto;right:0}
+#base{position:absolute;width:calc(130px*var(--s));height:calc(130px*var(--s));border-radius:50%;background:rgba(255,255,255,.55);border:5px solid #16335b;pointer-events:none;transform:translate(-50%,-50%)}
+#knob{position:absolute;left:50%;top:50%;width:46%;height:46%;border-radius:50%;background:#fff;border:5px solid #16335b;transform:translate(-50%,-50%)}
+#btns{position:absolute;right:3vw;bottom:calc(8vh + var(--y)*1vh);width:calc(270px*var(--s));height:calc(190px*var(--s))}
+.sw #btns{right:auto;left:3vw}
+.ab{position:absolute;width:calc(110px*var(--s));height:calc(110px*var(--s));border-radius:50%;background:#fff;border:6px solid #16335b;font-size:calc(40px*var(--s));touch-action:none}
+.ab.on{background:#16335b;color:#fff}
+#bA{right:0;top:0}#bB{left:0;bottom:0}
+#rot{position:fixed;inset:0;background:rgba(22,51,91,.92);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;text-align:center;z-index:5}
+@media (orientation:portrait){#pad:not(.hide)~#rot{display:flex}}
+#setp{position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:6;padding:16px 24px;display:flex;flex-direction:column;gap:10px;overflow:auto;touch-action:pan-y}
+#setp label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:18px}
+#setp input[type=range]{flex:1}
+#setp button{padding:10px;font-size:20px;background:#fff;border:3px solid #16335b;border-radius:14px}
+</style></head><body>
+<div id="join">
+ <h1>みんなのミニゲーム広場</h1>
+ <div id="cst">接続中…</div>
+ <div id="roomrow" class="hide"><label>部屋コード<input id="room" inputmode="numeric" maxlength="4" style="width:100%;padding:10px;font-size:20px;border:3px solid #16335b;border-radius:14px"></label></div>
+ <div><label>名前</label><input id="nm0" maxlength="8" placeholder="なまえ"></div>
+ <div><label>キャラの色（先に選んだ人が優先）</label><div id="cols"></div></div>
+ <div><label>ハンデ（なくてもOK）</label>
+  <div class="hc">
+   <label><input type="radio" name="hc" value="0" checked>なし</label>
+   <label><input type="radio" name="hc" value="1">移動が少し速い</label>
+   <label><input type="radio" name="hc" value="2">当たり判定が小さい</label>
+   <label><input type="radio" name="hc" value="3">最初から少しポイント</label>
+  </div></div>
+ <div id="err"></div>
+ <button id="ok">参加する</button>
+</div>
+<div id="pad" class="hide">
+ <div id="bar"><button id="pz">❙❙</button><div id="nm"></div><button id="st">⚙</button></div>
+ <div id="msg"></div>
+ <div id="zone"><div id="base"><div id="knob"></div></div></div>
+ <div id="btns"><button class="ab" id="bB">B</button><button class="ab" id="bA">A</button></div>
+</div>
+<div id="rot">スマホを横向きにしてください</div>
+<div id="setp" class="hide">
+ <h2>設定</h2>
+ <label>ボタンの大きさ<input type="range" id="sSize" min="0.7" max="1.4" step="0.1"></label>
+ <label>ボタンの高さ<input type="range" id="sY" min="-5" max="25" step="1"></label>
+ <label>左右を入れ替える<input type="checkbox" id="sSw"></label>
+ <label>振動<input type="checkbox" id="sVib"></label>
+ <button id="sClose">閉じる</button>
+</div>
+<script>
+const COL=[['赤','#ff5a4d'],['青','#2f7df6'],['黄','#ffc93c'],['緑','#27ae60'],['紫','#9b51e0'],['ピンク','#ff8fb0'],['水色','#12a9b8'],['オレンジ','#f59a3e']];
+const $=id=>document.getElementById(id),padEl=$('pad');
+const S=Object.assign({size:1,y:0,swap:false,vib:true},JSON.parse(localStorage.getItem('mmp-set')||'{}'));
+const uid=sessionStorage.getItem('mmp-uid')||(sessionStorage.setItem('mmp-uid',Math.random().toString(36).slice(2)+Date.now().toString(36)),sessionStorage.getItem('mmp-uid'));
+let room=new URLSearchParams(location.search).get('room')||'',peer,conn,taken=[],sel=-1,me=-1,mePause=false,retry=0;
+if(!room)$('roomrow').classList.remove('hide');
+$('nm0').value=localStorage.getItem('mmp-name')||'';
+
+/* ---- join form ---- */
+function renderCols(){
+ const w=$('cols');w.innerHTML='';
+ COL.forEach(([n,h],i)=>{const b=document.createElement('button');b.className='cb'+(taken.includes(i)&&i!==me?' off':'')+(sel===i?' sel':'');b.style.background=h;b.textContent=n;
+  b.onclick=()=>{if(!b.classList.contains('off')){sel=i;renderCols()}};w.appendChild(b)});
+ if(taken.includes(sel)&&sel!==me){sel=-1}
+}
+$('ok').onclick=()=>{
+ if(!room)room=$('room').value.trim();
+ if(!conn||!conn.open){$('err').textContent='接続中です。少し待ってね';if(!peer)connect();return}
+ if(sel<0){$('err').textContent='色を選んでね';return}
+ const name=$('nm0').value.trim()||'ゲスト';localStorage.setItem('mmp-name',name);
+ const j={t:'join',uid,name,ci:sel,hc:+document.querySelector('input[name=hc]:checked').value};
+ sessionStorage.setItem('mmp-j',JSON.stringify(j));conn.send(j);$('err').textContent='';
+};
+/* ---- network ---- */
+function connect(){
+ if(!room){return}
+ if(peer)try{peer.destroy()}catch(e){}
+ $('cst').textContent='接続中…';
+ peer=new Peer();
+ peer.on('open',()=>{
+  conn=peer.connect('mmp-'+room,{reliable:true});
+  conn.on('open',()=>{retry=0;$('cst').textContent='接続OK';
+   const sv=sessionStorage.getItem('mmp-j');if(sv)conn.send(JSON.parse(sv))});
+  conn.on('data',onData);
+  conn.on('close',lost);
+ });
+ peer.on('error',e=>{$('cst').textContent='接続できません（'+e.type+'）。再試行中…';setTimeout(connect,2500)});
+}
+function lost(){$('msg').textContent='切断されました。再接続中…';$('cst').textContent='切断。再接続中…';setTimeout(connect,2000)}
+function onData(m){
+ switch(m.t){
+  case'taken':taken=m.taken;renderCols();break;
+  case'err':taken=m.taken||taken;$('err').textContent=m.msg||'参加できません';sessionStorage.removeItem('mmp-j');me=-1;showForm();renderCols();break;
+  case'joined':me=m.ci;sel=m.ci;showPad();break;
+  case'ph':$('msg').textContent=m.ph==='lobby'?'ゲーム開始を待っています':!m.act?'観戦中：次のゲームから参加します':m.ph==='rules'?'ルール説明':'';break;
+  case'pz':mePause=m.me;$('msg').textContent=m.by+'がポーズ中';$('pz').textContent=m.me?'▶':'❙❙';break;
+  case'rs':mePause=false;$('msg').textContent='';$('pz').textContent='❙❙';break;
+  case'vib':if(S.vib&&navigator.vibrate)navigator.vibrate(60);break;
+ }
+}
+function showForm(){$('join').classList.remove('hide');padEl.classList.add('hide');document.body.style.background='#cfeaff'}
+function showPad(){
+ $('join').classList.add('hide');padEl.classList.remove('hide');
+ document.body.style.background=COL[me][1];
+ const j=JSON.parse(sessionStorage.getItem('mmp-j')||'{}');$('nm').textContent=j.name||'';
+ applySet();
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}
+}
+/* ---- input ---- */
+let inp={x:0,y:0,b:0},lastS='';
+function push(f){const s=JSON.stringify(inp);if(f||s!==lastS){lastS=s;if(conn&&conn.open)conn.send({t:'in',x:inp.x,y:inp.y,b:inp.b})}}
+setInterval(()=>push(false),33);setInterval(()=>push(true),500);
+const zone=$('zone'),base=$('base');let sid=null,cx=0,cy=0;
+function defBase(){const r=zone.getBoundingClientRect();base.style.left=r.width*.5+'px';base.style.top=r.height*.65+'px'}
+function stickMove(e){
+ const R=65*S.size,dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy)||1,k=Math.min(1,l/R);
+ inp.x=+(dx/l*k).toFixed(2);inp.y=+(dy/l*k).toFixed(2);
+ const kn=$('knob'),o=Math.min(l,R);kn.style.transform=`translate(calc(-50% + ${dx/l*o}px),calc(-50% + ${dy/l*o}px))`;
+}
+zone.addEventListener('pointerdown',e=>{if(sid!==null)return;sid=e.pointerId;zone.setPointerCapture(sid);const r=zone.getBoundingClientRect();cx=e.clientX;cy=e.clientY;base.style.left=cx-r.left+'px';base.style.top=cy-r.top+'px';stickMove(e)});
+zone.addEventListener('pointermove',e=>{if(e.pointerId===sid)stickMove(e)});
+const up=e=>{if(e.pointerId!==sid)return;sid=null;inp.x=inp.y=0;$('knob').style.transform='translate(-50%,-50%)';defBase()};
+zone.addEventListener('pointerup',up);zone.addEventListener('pointercancel',up);
+[['bA','a'],['bB','b']].forEach(([id,k])=>{const el=$(id);
+ el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');if(k==='b'){inp.b=1;push(true)}});
+ const off=e=>{el.classList.remove('on');if(k==='b'){inp.b=0;push(true)}};
+ el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off)});
+$('pz').onclick=()=>{if(conn&&conn.open)conn.send({t:'pause'})};
+document.addEventListener('contextmenu',e=>e.preventDefault());
+/* ---- settings ---- */
+function applySet(){
+ padEl.style.setProperty('--s',S.size);padEl.style.setProperty('--y',S.y);padEl.classList.toggle('sw',S.swap);defBase();
+ localStorage.setItem('mmp-set',JSON.stringify(S));
+}
+$('st').onclick=()=>{$('sSize').value=S.size;$('sY').value=S.y;$('sSw').checked=S.swap;$('sVib').checked=S.vib;$('setp').classList.remove('hide')};
+$('sSize').oninput=e=>{S.size=+e.target.value;applySet()};
+$('sY').oninput=e=>{S.y=+e.target.value;applySet()};
+$('sSw').onchange=e=>{S.swap=e.target.checked;applySet()};
+$('sVib').onchange=e=>{S.vib=e.target.checked};
+$('sClose').onclick=()=>{$('setp').classList.add('hide');applySet()};
+addEventListener('resize',defBase);
+renderCols();if(room)connect();
+$('room').addEventListener('change',()=>{room=$('room').value.trim();connect()});
+</script></body></html>

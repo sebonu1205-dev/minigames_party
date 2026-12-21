@@ -31,11 +31,13 @@ button,input{font:inherit;color:#16335b}
 #ok{padding:14px;font-size:22px;background:#ff6b5e;color:#fff;border:4px solid #16335b;border-radius:16px}
 #err{color:#d6302a;text-align:center;min-height:1.2em}
 #pad{position:fixed;inset:0;touch-action:none}
-#bar{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;padding-top:env(safe-area-inset-top)}
-#bar button{width:44px;height:40px;font-size:18px;background:#fff;border:3px solid #16335b;border-radius:12px}
+#bar{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:center;padding-top:env(safe-area-inset-top);pointer-events:none}
+#sys{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:18px;z-index:3}
+#sys button{width:68px;height:52px;font-size:24px;background:rgba(255,255,255,.92);border:4px solid #16335b;border-radius:16px;touch-action:manipulation}
+#sys button:active{transform:scale(.94)}
 #nm{font-size:24px;color:#fff;-webkit-text-stroke:5px #16335b;paint-order:stroke fill;max-width:50%;overflow:hidden;white-space:nowrap}
 #msg{position:absolute;left:0;right:0;top:60px;text-align:center;font-size:18px;color:#fff;-webkit-text-stroke:4px #16335b;paint-order:stroke fill}
-#zone{position:absolute;top:56px;bottom:0;width:50%;left:0}
+#zone{position:absolute;top:56px;bottom:0;width:calc(50% - 50px);left:0}
 .sw #zone{left:auto;right:0}
 #base{position:absolute;width:calc(130px*var(--s));height:calc(130px*var(--s));border-radius:50%;background:rgba(255,255,255,.55);border:5px solid #16335b;pointer-events:none;transform:translate(-50%,-50%)}
 #knob{position:absolute;left:50%;top:50%;width:46%;height:46%;border-radius:50%;background:#fff;border:5px solid #16335b;transform:translate(-50%,-50%)}
@@ -72,7 +74,8 @@ button,input{font:inherit;color:#16335b}
  <button id="ok">参加する</button>
 </div>
 <div id="pad" class="hide">
- <div id="bar"><button id="pz">❙❙</button><div id="nm"></div><button id="st">⚙</button></div>
+ <div id="bar"><div id="nm"></div></div>
+ <div id="sys"><button id="pz">❙❙</button><button id="st">⚙</button></div>
  <div id="msg"></div>
  <div id="zone"><div id="base"><div id="knob"></div></div></div>
  <div id="big" class="hide">A<small style="font-size:28px;margin-left:12px">ジャンプ</small></div>
@@ -176,7 +179,7 @@ $('pz').onclick=()=>{if(conn&&conn.open)conn.send({t:'pause'})};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 /* ---- settings ---- */
 function applySet(){
- padEl.style.setProperty('--s',S.size);padEl.style.setProperty('--y',S.y);padEl.classList.toggle('sw',S.swap);defBase();
+ padEl.style.setProperty('--s',Math.min(S.size,Math.max(.5,(innerWidth/2-50-innerWidth*.03)/270)));padEl.style.setProperty('--y',S.y);padEl.classList.toggle('sw',S.swap);defBase();
  localStorage.setItem('mmp-set',JSON.stringify(S));
 }
 $('st').onclick=()=>{$('sSize').value=S.size;$('sY').value=S.y;$('sSw').checked=S.swap;$('sVib').checked=S.vib;$('setp').classList.remove('hide')};

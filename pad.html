@@ -95,7 +95,7 @@ const COL=[['赤','#ff5a4d'],['青','#2f7df6'],['黄','#ffc93c'],['緑','#27ae60
 const $=id=>document.getElementById(id),padEl=$('pad');
 const S=Object.assign({size:1,y:0,swap:false,vib:true},JSON.parse(localStorage.getItem('mmp-set')||'{}'));
 const uid=sessionStorage.getItem('mmp-uid')||(sessionStorage.setItem('mmp-uid',Math.random().toString(36).slice(2)+Date.now().toString(36)),sessionStorage.getItem('mmp-uid'));
-let room=new URLSearchParams(location.search).get('room')||'',peer,conn,taken=[],sel=-1,me=-1,mePause=false,retry=0;
+let room=new URLSearchParams(location.search).get('room')||'',peer,conn,taken=[],sel=-1,me=-1,mePause=false,retryT=0;
 if(!room)$('roomrow').classList.remove('hide');
 $('nm0').value=localStorage.getItem('mmp-name')||'';
 
@@ -117,38 +117,42 @@ $('ok').onclick=()=>{
 /* ---- network ---- */
 function connect(){
  if(!room){return}
- if(peer)try{peer.destroy()}catch(e){}
+ clearTimeout(retryT);
+ const old=peer;peer=null;conn=null;if(old)try{old.destroy()}catch(e){}
  $('cst').textContent='接続中…';
- peer=new Peer();
+ const me_=peer=new Peer();
  peer.on('open',()=>{
+  if(me_!==peer)return;
   conn=peer.connect('mmp-'+room,{reliable:true});
-  conn.on('open',()=>{retry=0;$('cst').textContent='接続OK';
+  conn.on('open',()=>{$('cst').textContent='接続OK';
    const sv=sessionStorage.getItem('mmp-j'+room);if(sv)conn.send(JSON.parse(sv))});
   conn.on('data',onData);
-  conn.on('close',lost);
+  conn.on('close',()=>{if(me_===peer)lost()});
  });
- peer.on('error',e=>{$('cst').textContent='接続できません（'+e.type+'）。再試行中…';setTimeout(connect,2500)});
+ peer.on('error',e=>{if(me_!==peer)return;$('cst').textContent='接続できません（'+e.type+'）。再試行中…';retryLater(2500)});
 }
-function lost(){$('msg').textContent='切断されました。再接続中…';$('cst').textContent='切断。再接続中…';setTimeout(connect,2000)}
+function lost(){$('msg').textContent='切断されました。再接続中…';$('cst').textContent='切断。再接続中…';retryLater(2000)}
+function retryLater(ms){clearTimeout(retryT);retryT=setTimeout(connect,ms)}
 function onData(m){
  switch(m.t){
+  case'kick':sessionStorage.removeItem('mmp-j'+room);me=-1;sel=-1;showForm();renderCols();$('err').textContent='大画面で退出させられました';break;
   case'taken':taken=m.taken;renderCols();break;
   case'err':taken=m.taken||taken;$('err').textContent=m.msg||'参加できません';sessionStorage.removeItem('mmp-j'+room);me=-1;showForm();renderCols();break;
   case'joined':me=m.ci;sel=m.ci;showPad();break;
-  case'ph':big(!!m.big);$('msg').textContent=m.ph==='lobby'?'ゲーム開始を待っています':!m.act?'観戦中：次のゲームから参加します':m.ph==='rules'?'ルール説明':'';break;
+  case'ph':big(!!m.big);$('msg').textContent=m.ph==='lobby'?'スティックで選ぶ　Aで決定':!m.act?'観戦中：次のゲームから参加します':m.ph==='rules'?'ルール説明':'';break;
   case'pz':mePause=m.me;$('msg').textContent=m.by+'がポーズ中';$('pz').textContent=m.me?'▶':'❙❙';break;
   case'rs':mePause=false;$('msg').textContent='';$('pz').textContent='❙❙';break;
   case'vib':if(S.vib&&navigator.vibrate)navigator.vibrate(60);break;
  }
 }
-function big(on){$('big').classList.toggle('hide',!on);$('zone').classList.toggle('hide',on);$('btns').classList.toggle('hide',on);if(!on){inp.a=0;$('big').classList.remove('on')}}
+function big(on){if(on){sid=null;inp.x=inp.y=inp.b=0;$('knob').style.transform='translate(-50%,-50%)';document.querySelectorAll('.ab').forEach(e=>e.classList.remove('on'))}$('big').classList.toggle('hide',!on);$('zone').classList.toggle('hide',on);$('btns').classList.toggle('hide',on);if(!on){inp.a=0;$('big').classList.remove('on')}}
 function showForm(){$('join').classList.remove('hide');padEl.classList.add('hide');document.body.style.background='#cfeaff'}
 function showPad(){
  $('join').classList.add('hide');padEl.classList.remove('hide');
  document.body.style.background=COL[me][1];
  const j=JSON.parse(sessionStorage.getItem('mmp-j'+room)||'{}');$('nm').textContent=j.name||'';
  applySet();
- try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
 }
 /* ---- input ---- */
 let inp={x:0,y:0,a:0,b:0},lastS='';
@@ -164,7 +168,7 @@ function stickMove(e){
 zone.addEventListener('pointerdown',e=>{if(sid!==null)return;sid=e.pointerId;zone.setPointerCapture(sid);const r=zone.getBoundingClientRect();cx=e.clientX;cy=e.clientY;base.style.left=cx-r.left+'px';base.style.top=cy-r.top+'px';stickMove(e)});
 zone.addEventListener('pointermove',e=>{if(e.pointerId===sid)stickMove(e)});
 const up=e=>{if(e.pointerId!==sid)return;sid=null;inp.x=inp.y=0;$('knob').style.transform='translate(-50%,-50%)';defBase()};
-zone.addEventListener('pointerup',up);zone.addEventListener('pointercancel',up);
+zone.addEventListener('pointerup',up);zone.addEventListener('pointercancel',up);zone.addEventListener('lostpointercapture',up);
 [['bA','a'],['bB','b']].forEach(([id,k])=>{const el=$(id);
  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');inp[k]=1;push(true)});
  const off=e=>{el.classList.remove('on');inp[k]=0;push(true)};

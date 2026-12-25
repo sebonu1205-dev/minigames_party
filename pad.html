@@ -135,6 +135,7 @@ function lost(){$('msg').textContent='切断されました。再接続中…';$
 function retryLater(ms){clearTimeout(retryT);retryT=setTimeout(connect,ms)}
 function onData(m){
  switch(m.t){
+  case'msg':$('msg').textContent=m.text;break;
   case'kick':sessionStorage.removeItem('mmp-j'+room);me=-1;sel=-1;showForm();renderCols();$('err').textContent='大画面で退出させられました';break;
   case'taken':taken=m.taken;renderCols();break;
   case'err':taken=m.taken||taken;$('err').textContent=m.msg||'参加できません';sessionStorage.removeItem('mmp-j'+room);me=-1;showForm();renderCols();break;
